@@ -6,6 +6,63 @@
 # blst
 blst (pronounced 'blast') is a BLS12-381 signature library focused on performance and security. It is written in C and assembly.
 
+## Dash Subtree
+
+we don't really need CI, bindings and all other things in Dash Core repo.
+
+Instead, let's follow bitcoin's subtree style which is documented in doc/developer-notes.md: where the tree needs to differ from upstream, they subtree from a fork repository rather than filtering at import time.
+
+  - src/leveldb comes from bitcoin-core/leveldb-subtree, not google/leveldb.
+  - src/crc32c comes from bitcoin-core/crc32c-subtree, not google/crc32c.
+  - src/secp256k1, src/crypto/ctaes and src/minisketch are taken whole from their upstreams.
+
+### Vendoring a trimmed blst
+
+`git subtree` cannot exclude paths, so the trim lives on a fork branch (same pattern as `bitcoin-core/leveldb-subtree`), which also carries the `vect.h` fix. `src/blst` then stays a pure subtree and `test/lint/git-subtree-check.sh -r src/blst` passes.
+
+**1. Create the fork branch** (once; needs a `dashpay/blst` fork of supranational/blst)
+
+```bash
+git clone https://github.com/supranational/blst && cd blst   # full clone, not --depth 1
+git checkout -b dash-subtree v0.3.17
+
+git rm -rq bindings/*/ build/win64 build/cheri src/asm .github
+git commit -m "Trim for Dash Core: drop language bindings, MSVC/CHERI assembly, perl generators"
+
+# src/vect.h line 11: add  && !defined(__BLST_NO_ASM__)  to the x86_64/aarch64 condition
+git commit -am "vect.h: use C limbs when __BLST_NO_ASM__ is set on x86_64/aarch64"
+
+git push git@github.com:dashpay/blst.git dash-subtree
+```
+
+**2. Add the subtree in Dash Core**
+
+```bash
+git subtree add --prefix=src/blst https://github.com/dashpay/blst dash-subtree --squash
+```
+
+**3. Later updates**
+
+```bash
+# in the fork: merge the new tag, repeat the `git rm` if upstream added files there
+git merge v0.3.18
+# in Dash Core
+git subtree pull --prefix=src/blst https://github.com/dashpay/blst dash-subtree --squash
+```
+
+**What is trimmed**
+
+| Removed | Why it is unused |
+|---|---|
+| `bindings/*/` (Go, Rust, C#, Zig, Java, Node, Python, Emscripten, test vectors) | language bindings; `bindings/blst.h` and `blst_aux.h` are kept |
+| `src/asm/` | perl generators; `build/` already holds their output |
+| `build/win64/` | MASM for MSVC, used only by `build.bat` |
+| `build/cheri/` | included by `assembly.S` only under `__CHERI__` |
+| `.github/` | upstream CI |
+
+Kept: `src/`, `build/{assembly.S,elf,coff,mach-o}`, `bindings/*.h`, `LICENSE`, `README.md`, and a few small top-level files.
+
+
 ## Table of Contents
 
   * [Status](#status)
