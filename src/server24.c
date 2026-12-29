@@ -18,3 +18,4 @@
 #include "pairing24.c"
 #include "mult24.c"
 #include "map_to_g1_24.c"
+#include "exports24.c"
