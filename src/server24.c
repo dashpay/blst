@@ -16,3 +16,4 @@
 #include "fp24_tower.c"
 #include "e24.c"
 #include "pairing24.c"
+#include "mult24.c"
