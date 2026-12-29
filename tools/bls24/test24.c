@@ -6,9 +6,9 @@
  * Self-checks of BLS24-509 below the exported interface, and its benchmarks.
  *
  *   ../../build.sh -bls24
- *   cc -O2 test24.c libblst.a -o test24
+ *   cc -O2 [-D__ADX__] test24.c libblst.a -o test24
  * or without the library
- *   cc -O2 -D__BLST_NO_ASM__ test24.c -o test24
+ *   cc -O2 -D__BLST_NO_ASM__ [-D__BLS24_MULX__] test24.c -o test24
  * With 32-bit limbs
  *   cc -O2 -D__BLST_NO_ASM__ -m32 test24.c -o test24
  *   ./test24                    the checks; prints "ok"
@@ -16,6 +16,8 @@
  *                               generators, and hashes, to compare with
  *                               dump_model.py
  *   ./test24 bench
+ *   ./test24 noadx [dump|bench] as if the processor had no ADX. The checks
+ *                               without arguments do both.
  */
 #include "../../src/server24.c"
 #include <stdio.h>
@@ -147,7 +149,7 @@ static int hashes(void)
     return 1;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
     POINTonB1_affine P; POINTonB2_affine Q;
     vec512fp24 m, e;
@@ -281,6 +283,24 @@ int main(int argc, char **argv)
         BENCH("exp by x", 200, cyclotomic_exp_x(e, e));
         return 0;
     }
-    puts("ok");
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    int noadx = argc > 1 && !strcmp(argv[1], "noadx");
+
+    if (noadx) { argc--; argv++; }
+#ifdef __BLS24_CPUID__
+    if (noadx) __blst_platform_cap &= ~1;
+    if (argc == 1 && (__blst_platform_cap & 1)) {
+        if (run(argc, argv)) return 1;
+        __blst_platform_cap &= ~1;
+    }
+#else
+    if (noadx) { puts("no detection in this build"); return 1; }
+#endif
+    if (run(argc, argv)) return 1;
+    if (argc == 1) puts("ok");
     return 0;
 }
