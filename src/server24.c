@@ -14,3 +14,4 @@
 #endif
 
 #include "fp24_tower.c"
+#include "e24.c"
